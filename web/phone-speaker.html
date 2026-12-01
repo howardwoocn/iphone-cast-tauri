@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>澄镜 · 手机音箱</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:#101419;color:#dce4eb;font-family:system-ui,-apple-system,sans-serif;display:grid;place-items:center;padding:28px}main{width:min(100%,400px);text-align:center}small{color:#b5d48f;letter-spacing:3px}h1{font-size:28px;margin:18px 0}p{color:#96a4b1;line-height:1.8;font-size:14px}.speaker{width:140px;height:140px;border:1px solid #465563;border-radius:50%;display:grid;place-items:center;margin:32px auto;background:#202c37}.speaker svg{width:54px;height:54px;color:#c2dc9d}button{font:inherit;min-height:48px;width:100%;border:1px solid #4b5b68;border-radius:10px;background:#27343f;color:#e0e7ee;padding:12px;touch-action:manipulation}button:disabled{opacity:.5}#status{min-height:50px}footer{font-size:12px;color:#778592;margin-top:28px;line-height:1.8}#detail{font-size:12px}
+
+</style>
+<main>
+  <small>澄镜</small><h1>手机音箱</h1>
+  <div class="speaker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="m11 5-5 4H3v6h3l5 4V5Z"/><path d="M16 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/></svg></div>
+  <p id="status" role="status">点击开始，播放电脑声音</p>
+  <button id="toggle">开始播放</button>
+  <audio id="audio" preload="none" playsinline disableremoteplayback></audio>
+  <p id="detail"></p>
+  <footer>请在 Safari 中开始播放，保留此标签页<br>可通过锁屏媒体控制暂停或继续播放<br>播放音量请使用手机侧边音量键调整</footer>
+</main>
+<script>
+"use strict";
+const button=document.getElementById('toggle'),statusText=document.getElementById('status'),detail=document.getElementById('detail'),audio=document.getElementById('audio');
+let active=false,generation=0,connectionTimer,peer=null,request=null;
+function updateMedia(state){if('mediaSession' in navigator){try{navigator.mediaSession.playbackState=state;}catch{}}}
+function closeConnection(){
+  clearTimeout(connectionTimer);if(request){request.abort();request=null;}
+  if(peer){const old=peer;peer=null;old.close();}
+}
+function stop(message='已停止播放'){
+  generation++;active=false;closeConnection();audio.pause();audio.srcObject=null;audio.removeAttribute('src');audio.load();
+  statusText.textContent=message;button.textContent='开始播放';button.disabled=false;detail.textContent='';updateMedia('none');
+}
+function pause(){
+  generation++;active=false;clearTimeout(connectionTimer);audio.pause();
+  statusText.textContent='已暂停播放';button.textContent='继续播放';button.disabled=false;updateMedia('paused');
+}
+function gather(pc){return new Promise(resolve=>{
+  if(pc.iceGatheringState==='complete'){resolve();return;}
+  const done=()=>{clearTimeout(timer);pc.removeEventListener('icegatheringstatechange',changed);resolve();};
+  const changed=()=>{if(pc.iceGatheringState==='complete')done();};
+  const timer=setTimeout(done,3000);pc.addEventListener('icegatheringstatechange',changed);
+});}
+async function start(){
+  const id=++generation;closeConnection();active=true;button.disabled=true;statusText.textContent='正在连接电脑…';
+  audio.pause();audio.srcObject=null;audio.removeAttribute('src');audio.load();
+  const key=new URLSearchParams(location.search).get('key');
+  try{
+    if(navigator.audioSession){try{navigator.audioSession.type='playback';}catch{}}
+    if(!window.RTCPeerConnection)throw new Error('此浏览器不支持实时音频，请使用新版 Safari');
+    const pc=new RTCPeerConnection({iceServers:[]});peer=pc;
+    const transceiver=pc.addTransceiver('audio',{direction:'recvonly'});
+    const stream=new MediaStream([transceiver.receiver.track]);audio.srcObject=stream;
+    // Unlock the native player during the click, before asynchronous negotiation.
+    const playback=audio.play().catch(error=>{if(id===generation&&error.name!=='AbortError')stop('请点击开始播放以允许声音');});
+    pc.ontrack=event=>{
+      if(id!==generation)return;
+      if(!stream.getTracks().includes(event.track))stream.addTrack(event.track);
+      try{if('jitterBufferTarget' in event.receiver)event.receiver.jitterBufferTarget=50;}catch{}
+      try{if('playoutDelayHint' in event.receiver)event.receiver.playoutDelayHint=.05;}catch{}
+    };
+    pc.onconnectionstatechange=()=>{if(id===generation&&['failed','closed'].includes(pc.connectionState))stop('实时连接中断，请检查网络后重试');};
+    connectionTimer=setTimeout(()=>{if(id===generation)stop('实时连接超时，请检查电脑防火墙及局域网 UDP 通信');},15000);
+    await pc.setLocalDescription(await pc.createOffer());await gather(pc);if(id!==generation)return;
+    const controller=new AbortController();request=controller;
+    const response=await fetch(`/offer?key=${encodeURIComponent(key||'')}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(pc.localDescription),signal:controller.signal});
+    const answer=await response.json();if(id!==generation)return;
+    if(!response.ok)throw new Error(answer.error||'实时连接失败');
+    await pc.setRemoteDescription(answer);await playback;
+    if(id!==generation)return;
+    button.disabled=false;button.textContent='停止播放';updateMedia('playing');
+  }catch(error){if(id===generation)stop(error.name==='NotAllowedError'?'请点击开始播放以允许声音':error.message||'无法播放，请确认电脑仍在发送声音');}
+}
+button.addEventListener('click',()=>{if(active&&!audio.paused)stop();else void start();});
+audio.addEventListener('playing',()=>{if(!active)return;clearTimeout(connectionTimer);statusText.textContent='正在播放电脑声音';detail.textContent='WebRTC · Opus 实时音频';button.disabled=false;button.textContent='停止播放';updateMedia('playing');});
+audio.addEventListener('waiting',()=>{if(active)statusText.textContent='正在缓冲电脑声音…';});
+audio.addEventListener('pause',()=>{if(active){button.disabled=false;button.textContent='继续播放';updateMedia('paused');}});
+audio.addEventListener('error',()=>{if(active)stop('音频连接已中断，请重新点击开始');});
+audio.addEventListener('ended',()=>{if(active)stop('电脑已停止发送声音');});
+if('mediaSession' in navigator){
+  try{navigator.mediaSession.metadata=new MediaMetadata({title:'电脑声音',artist:'澄镜',album:'手机音箱'});}catch{}
+  for(const [action,handler] of Object.entries({play:()=>{if(!active||audio.paused)void start();},pause:()=>pause(),stop:()=>stop()})){
+    try{navigator.mediaSession.setActionHandler(action,handler);}catch{}
+  }
+}
+// Native media playback owns the audio; do not stop when the page is hidden.
+</script>
+</html>

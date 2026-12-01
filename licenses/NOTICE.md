@@ -9,4 +9,6 @@
 - **GStreamer、GLib、FFmpeg、OpenSSL、libplist 及相关运行库**：从独立 MSYS2 官方软件包获取；精确版本记录在 `dependencies/msys2-packages.txt`，实际分发文件哈希记录在 `dependencies/runtime-lock.json`。收集脚本同时复制工具链的许可文件到 `licenses/runtime`。
 - **Tauri、React、Vite、TypeScript、Lucide**：版本固定于 npm/Cargo 锁文件，各包保留其开源许可。
 
+`licenses/javascript`、`licenses/rust`、`licenses/runtime` 及 `dependencies/*-licenses.json` 是生成产物，不纳入 Git。仓库保留项目许可证、此来源声明、手工维护的上游许可证以及依赖锁文件。Tauri 打包前会调用 `scripts/Prepare-Bundle.ps1`，从已安装的 npm 包、锁定的 Cargo 包源码及 MSYS2 许可目录重新收集第三方声明；缺少运行库许可来源或收集失败时终止打包。生成结果通过 Tauri 的 `bundle.resources` 随安装包分发，并包含在源码归档中。也可单独运行 `scripts/Collect-Licenses.ps1`，自定义 MSYS2 位置时传入 `-MsysRoot`。
+
 上游与依赖地址汇总见 `dependencies/upstream.json`。MSYS2 包构建配方和源代码信息可在 https://github.com/msys2/MINGW-packages 按锁定版本查找。对外再分发时需同时提供本项目对应源码、修改记录及各依赖许可要求的源代码材料。

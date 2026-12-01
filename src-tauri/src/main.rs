@@ -3,6 +3,9 @@ mod bluetooth;
 mod input;
 mod speaker;
 mod media_state;
+mod phone_speaker;
+mod rtc_audio;
+mod opus_audio;
 
 use bluetooth::{BluetoothService, Control, PointerInput};
 use serde::{Deserialize, Serialize};
@@ -184,6 +187,9 @@ fn send(app: &AppHandle, mut value: Value) -> Result<(), String> {
 }
 fn runtime(app: &AppHandle) -> Result<PathBuf, String> {
     let development = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/runtime");
+    if cfg!(debug_assertions) && development.join("cast-receiver.exe").exists() {
+        return Ok(development);
+    }
     let packaged = app
         .path()
         .resource_dir()
@@ -717,6 +723,7 @@ fn show_main_window(app: &AppHandle) {
 }
 
 fn shutdown(app: &AppHandle) {
+    phone_speaker::stop(&app.state::<phone_speaker::PhoneSpeakerState>());
     let state = app.state::<AppState>();
     state.volume_request.fetch_add(1, Ordering::SeqCst);
     state.session.fetch_add(1, Ordering::SeqCst);
@@ -734,6 +741,7 @@ fn shutdown(app: &AppHandle) {
 fn main() {
     tauri::Builder::default()
         .manage(AppState::default())
+        .manage(phone_speaker::PhoneSpeakerState::default())
         .setup(|app| {
             let open = MenuItem::with_id(app, "open", "打开澄镜", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
@@ -783,6 +791,9 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             get_status,
+            phone_speaker::start_phone_speaker,
+            phone_speaker::stop_phone_speaker,
+            phone_speaker::get_phone_speaker_status,
             speaker::list_speaker_devices,
             speaker::get_speaker_status,
             speaker::connect_speaker,

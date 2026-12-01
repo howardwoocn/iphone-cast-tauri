@@ -30,6 +30,8 @@ npm test
 
 仅预览界面用 `npm run dev`。浏览器预览不会模拟连接成功，也无法接收手机。
 
+`npm run desktop` 使用 `src-tauri/tauri.dev.conf.json`，开发时不复制原生运行库与许可证到 `target`，直接从项目的 `src-tauri/resources/runtime` 加载；发布打包仍按主配置收集完整资源。开发构建只保留应用的行号调试信息，第三方依赖不生成调试符号，以减少编译、链接开销。首次应用这些配置会重新编译依赖一次，之后复用增量缓存。修改界面时保持开发进程运行即可使用 Vite 热更新；不要频繁清理 `src-tauri/target`。
+
 原生接收端使用 MSYS2/GCC，Tauri 使用 Rust/MSVC；两者仅通过 JSON Lines 进程管道和窗口句柄通信，不跨编译器传递 C++ ABI 对象。
 
 自定义 MSYS2 安装位置：

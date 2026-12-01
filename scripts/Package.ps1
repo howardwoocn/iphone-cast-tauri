@@ -4,12 +4,7 @@ Push-Location $ProjectRoot
 try {
     $env:PATH="$env:USERPROFILE\.cargo\bin;$env:PATH"
     & (Join-Path $PSScriptRoot 'Build-Native.ps1')
-    & npm.cmd run build
-    if($LASTEXITCODE -ne 0){throw 'Frontend build failed'}
-    & node scripts/collect-js-licenses.mjs
-    if($LASTEXITCODE -ne 0){throw 'License collection failed'}
-    & python scripts/collect-rust-licenses.py
-    if($LASTEXITCODE -ne 0){throw 'Rust license collection failed'}
+    # Tauri's beforeBuildCommand builds the frontend and regenerates all notices.
     $SavedTauriConfig=$env:TAURI_CONFIG
     try {
         # Unit tests do not start the receiver. Avoid copying DLLs over a running development receiver.

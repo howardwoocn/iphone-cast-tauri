@@ -10,3 +10,10 @@ src-tauri/resources/runtime/*
 vendor/UxPlay/.git/
 *.log
 *.tsbuildinfo
+
+# Generated third-party notices; regenerated before packaging.
+/licenses/javascript/
+/licenses/rust/
+/licenses/runtime/
+/dependencies/javascript-licenses.json
+/dependencies/rust-licenses.json

@@ -28,6 +28,8 @@ foreach ($Name in $PluginNames) {
 $Scanner = Join-Path $Prefix 'lib\gstreamer-1.0\gst-plugin-scanner.exe'
 if (-not (Test-Path -LiteralPath $Scanner)) { $Scanner = Join-Path $Prefix 'libexec\gstreamer-1.0\gst-plugin-scanner.exe' }
 Copy-Binary $Scanner (Join-Path $Destination 'gst-plugin-scanner.exe')
+# Used directly by the phone speaker's realtime Opus encoder.
+Copy-Binary (Join-Path $Prefix 'bin\libopus-0.dll') $Destination
 & python (Join-Path $PSScriptRoot 'collect-dlls.py') --prefix $Prefix --destination $Destination --manifest (Join-Path $ProjectRoot 'dependencies\runtime-lock.json')
 if ($LASTEXITCODE -ne 0) { throw 'Runtime DLL collection failed' }
 # DNS-SD is dynamically loaded by upstream. Bonjour is a separately installed

@@ -4,13 +4,14 @@ import { CastStatus, command, desktop, initialStatus, subscribe } from './bridge
 import metadata from '../package.json';
 import SpeakerView from './SpeakerView';
 import VolumeSlider from './VolumeSlider';
+import PhoneSpeakerView from './PhoneSpeakerView';
 
 const receiverLabels = { stopped: '未连接', starting: '正在启动', listening: '等待 iPhone', streaming: '投屏中', error: '连接异常' };
 const btLabels = { off: '未开启', starting: '正在开启', advertising: '等待配对', connected: '已连接', error: '不可用' };
 
 export default function App() {
   const [status, setStatus] = useState<CastStatus>(initialStatus);
-  const [mode, setMode] = useState<'cast' | 'speaker'>('cast');
+  const [mode, setMode] = useState<'cast' | 'speaker' | 'phone'>('cast');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [dialog, setDialog] = useState<'help' | 'settings' | null>(null);
@@ -55,12 +56,13 @@ export default function App() {
     return () => window.removeEventListener('keydown', key);
   }, [mode, run, status.focus]);
 
-  const switchMode = (next: 'cast' | 'speaker') => {
+  const switchMode = (next: 'cast' | 'speaker' | 'phone') => {
     if (next === mode || busy) return;
     run(async () => {
       if (desktop) {
-        if (next === 'speaker' && status.receiver !== 'stopped') await command('stop_receiver');
-        if (next === 'cast') await command('disconnect_speaker');
+        if (next !== 'cast' && status.receiver !== 'stopped') await command('stop_receiver');
+        if (next !== 'speaker') await command('disconnect_speaker');
+        if (next !== 'phone') await command('stop_phone_speaker');
       }
       setMode(next);
     });
@@ -73,6 +75,7 @@ export default function App() {
       <div className="brand"><span className="brand-mark"><Radio size={23} /></span><strong>澄镜</strong></div>
       <button className={`nav-item mode-nav ${mode === 'cast' ? 'selected' : ''}`} disabled={busy} onClick={() => switchMode('cast')}><Smartphone size={22} /><span>手机投屏</span></button>
       <button className={`nav-item mode-nav ${mode === 'speaker' ? 'selected' : ''}`} disabled={busy} onClick={() => switchMode('speaker')}><Bluetooth size={22} /><span>蓝牙音箱</span></button>
+      <button className={`nav-item mode-nav ${mode === 'phone' ? 'selected' : ''}`} disabled={busy} onClick={() => switchMode('phone')}><Wifi size={22} /><span>手机音箱</span></button>
       <div className="sidebar-bottom">
         <button className="nav-item utility-nav" aria-label="连接帮助" title="连接帮助" onClick={() => setDialog('help')}><CircleHelp size={20} /></button>
         <button className="nav-item utility-nav" aria-label="设置" title="设置" onClick={() => setDialog('settings')}><Settings2 size={20} /></button>
@@ -80,7 +83,7 @@ export default function App() {
     </aside>
 
     <main>
-      {mode === 'speaker' ? <SpeakerView cast={status} onBusy={setBusy} /> : <>
+      {mode === 'phone' ? <PhoneSpeakerView onBusy={setBusy} /> : mode === 'speaker' ? <SpeakerView cast={status} onBusy={setBusy} /> : <>
       <div className="mode-layout">
       <header><div className="header-title"><h1>手机投屏</h1>{!desktop && <span className="preview-notice">界面预览 · 桌面应用可使用全部功能</span>}</div><div className="header-actions"><button className="icon-button" aria-label="专注模式" title="专注模式 · F11" disabled={!active} onClick={() => run(() => command('set_focus', { enabled: true }))}><Expand size={18} /></button></div></header>
       <section className="workspace">
